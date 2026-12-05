@@ -1,0 +1,11 @@
+scope.yaml
+config.yaml
+*.db
+audit.log
+reports/
+screenshots/
+js_cache/
+.env
+__pycache__/
+.pytest_cache/
+.venv/

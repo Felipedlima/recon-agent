@@ -1,0 +1,20 @@
+# Copie para config.yaml e ajuste. Tudo e opcional: sem config, usa os padroes.
+
+# Rate limits (requisicoes por segundo). Respeite o limite do programa.
+rate_web: 20
+rate_crawl: 10
+rate_ports: 100
+rate_nuclei: 10
+
+# Recursos para brute force e permutacoes (baixe da SecLists).
+# Sem isso, dns_bruteforce e permutations avisam e sao puladas.
+resolvers: ""          # ex: /opt/resolvers.txt  (use resolvers confiaveis)
+wordlist_subs: ""      # ex: /opt/SecLists/Discovery/DNS/subdomains-top1million-110000.txt
+wordlist_perms: ""     # ex: /opt/SecLists/Discovery/DNS/dns-permutations.txt
+
+# Limites de seguranca
+max_hosts_active: 50   # teto de hosts por acao ativa
+screenshot_threads: 5
+
+# Vai no cabecalho do relatorio
+researcher: "Seu Nome (handle do HackerOne/Bugcrowd)"

@@ -1,0 +1,20 @@
+# Copie para scope.yaml e preencha com as regras do programa de bug bounty.
+# NUNCA publique seu scope.yaml real no GitHub (ja esta no .gitignore).
+
+program: "exemplo-bugbounty"
+
+in_scope:
+  - "exemplo.com"
+  - "*.exemplo.com"
+  - "203.0.113.0/24"
+
+out_of_scope:
+  - "blog.exemplo.com"
+  - "*.status.exemplo.com"
+
+# Muitos programas proibem scan automatizado de portas/vulnerabilidades.
+# Com false, scan_ports e nuclei_scan ficam bloqueados.
+allow_active_scan: false
+
+# Regras do programa que a IA deve respeitar (ela le este campo).
+notes: "Rate limit maximo 10 req/s. Nao testar formularios de pagamento."
