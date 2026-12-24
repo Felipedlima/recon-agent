@@ -143,7 +143,8 @@ def github_recon(ctx, domain: str):
         return {"erro": f"{domain} fora do escopo"}
     if not os.getenv("GITHUB_TOKEN"):
         return {"erro": "defina GITHUB_TOKEN (token read-only) para usar github-subdomains"}
-    out = run("github-subdomains", ["-d", domain, "-t", os.getenv("GITHUB_TOKEN"), "-raw"])
+    token = os.environ["GITHUB_TOKEN"]
+    out = run("github-subdomains", ["-d", domain, "-t", token, "-raw"], secrets=(token,))
     subs = sorted(ctx.scope.filter({s.strip().lower() for s in out.split() if s.endswith(domain)}))
     new = ctx.db.add("subdomain", [(s, {"source": "github"}) for s in subs], "github_recon")
     return {"no_escopo": len(subs), "novos": len(new), **sample(subs)}

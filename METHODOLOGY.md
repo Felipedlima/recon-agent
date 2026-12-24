@@ -50,7 +50,7 @@ Quanto maior a superfície, mais bugs. Combinamos várias técnicas, como os fra
   nunca DoS, fuzz, bruteforce ou intrusive.
 - `cve_scan`: templates `cve`/`vulnerabilities` do nuclei, com os mesmos excludes não-destrutivos.
   Mapeia "falhas de programação" conhecidas pela versão/assinatura — detecção, não exploração.
-- `scan_secrets`: trufflehog sobre os JS baixados, com verificação madura de segredos.
+- `scan_secrets`: trufflehog sobre os JS baixados, só detecção (não testa as chaves encontradas).
 
 ### 8. Análise e priorização
 - `prioritize_assets`: pontua os alvos por sinais (palavras-chave, status, tecnologia, porta, CDN).

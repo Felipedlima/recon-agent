@@ -68,7 +68,15 @@ Agende no cron (ex: a cada 12h) e configure o `notify` da ProjectDiscovery
   programa permitir (`allow_active_scan: true`) e com aprovacao.
 - **Rate limit** em todas as ferramentas ativas; nuclei sem templates de DoS/fuzz/intrusivos.
 - **Segredos mascarados:** o valor completo fica so no banco local; a IA e o relatorio veem `AKIA12...(20 chars)`.
+- **Redirecionamentos:** httpx, katana, nuclei e wafw00f rodam sem segui-los; o download de JS so
+  segue os que continuam no escopo.
 - **Auditoria:** cada comando e aprovacao vai para `audit.log`.
+
+### Limitacoes conhecidas
+
+- `screenshot` abre um navegador real, que pode seguir redirecionamentos e carregar recursos de terceiros.
+- `cve_scan` exclui templates destrutivos, mas alguns templates de CVE enviam payloads de prova.
+  Confira as regras do programa antes de aprovar.
 
 ## Instalacao
 
@@ -119,7 +127,8 @@ pytest -q
 
 ## Roadmap
 
-- [ ] Screenshots (gowitness) + analise visual pela IA
-- [ ] Modo monitoramento agendado com alerta de ativos novos
+- [x] Screenshots (gowitness)
+- [ ] Analise visual dos screenshots pela IA
+- [x] Modo monitoramento (via cron) com alerta de ativos novos
 - [ ] Descoberta de parametros (arjun / x8)
 - [ ] Exportar para o formato de report do HackerOne

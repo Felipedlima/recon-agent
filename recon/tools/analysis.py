@@ -59,6 +59,19 @@ SECRET_PATTERNS = {
 }
 
 
+class ScopedRedirect(urllib.request.HTTPRedirectHandler):
+    """Recusa redirecionamentos que levariam para fora do escopo."""
+
+    def __init__(self, scope):
+        self.scope = scope
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not self.scope.is_allowed(newurl):
+            audit(f"REDIRECT BLOQUEADO (fora do escopo) {newurl}")
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def mask(secret: str) -> str:
     return f"{secret[:6]}...({len(secret)} chars)"
 
@@ -99,12 +112,13 @@ def analyze_js(ctx, limit: int = 40):
     import os
     cache = "js_cache"
     os.makedirs(cache, exist_ok=True)
+    opener = urllib.request.build_opener(ScopedRedirect(ctx.scope))
     endpoints, hosts, secrets, errors = {}, set(), [], 0
     for url in js_files:
         try:
             audit(f"HTTP GET {url}")
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 recon-agent"})
-            with urllib.request.urlopen(req, timeout=15) as r:
+            with opener.open(req, timeout=15) as r:
                 body = r.read(3_000_000).decode("utf-8", "ignore")
         except Exception:  # noqa: BLE001
             errors += 1
@@ -145,8 +159,8 @@ def analyze_js(ctx, limit: int = 40):
 
 
 @tool("scan_secrets",
-      "Roda o trufflehog sobre os arquivos JS ja baixados (pasta js_cache) para achar segredos com "
-      "verificacao de deteccao madura. Complementa o analyze_js. Valores aparecem mascarados.",
+      "Roda o trufflehog sobre os arquivos JS ja baixados (pasta js_cache) para achar segredos. "
+      "So detecta: nao testa as chaves encontradas. Complementa o analyze_js. Valores aparecem mascarados.",
       level="light")
 def scan_secrets(ctx):
     import os
@@ -160,23 +174,21 @@ def scan_secrets(ctx):
                 "arquivos_em_cache": len(os.listdir(cache))}
     if err := ctx.gate("scan_secrets", "light", f"trufflehog em {len(os.listdir(cache))} arquivos JS"):
         return {"erro": err}
-    out = run("trufflehog", ["filesystem", cache, "--json", "--no-update"], timeout=600)
+    out = run("trufflehog", ["filesystem", cache, "--json", "--no-update", "--no-verification"], timeout=600)
     found = []
     for r in json_lines(out):
         det = r.get("DetectorName", "?")
         raw = r.get("Raw", "") or ""
-        verified = (r.get("Verification") or {}).get("Verified", False)
         src = ((r.get("SourceMetadata") or {}).get("Data") or {}).get("Filesystem", {}).get("file", "")
         found.append((f"{det}|{mask(raw)}|{src}",
                       {"type": f"trufflehog:{det}", "masked": mask(raw), "file": src,
-                       "verified": verified, "full": raw}))
+                       "full": raw}))
     ctx.db.add("secret_candidate", found, "trufflehog")
-    verified_n = sum(1 for _, m in found if m["verified"])
-    return {"segredos": len(found), "verificados_ativos": verified_n,
-            "lista": [{"detector": m["type"], "valor": m["masked"], "verificado": m["verified"]}
+    return {"segredos": len(found),
+            "lista": [{"detector": m["type"], "valor": m["masked"]}
                       for _, m in found[:30]],
-            "aviso": "Um segredo 'verificado' esta ativo. NAO o use para acessar dados; so comprove a "
-                     "exposicao e reporte. Rotacao da chave e a correcao."}
+            "aviso": "Candidatos nao verificados: podem ser chaves publicas ou de teste. NAO os use para "
+                     "acessar dados; reporte a exposicao. Rotacao da chave e a correcao."}
 
 
 @tool("prioritize_assets",

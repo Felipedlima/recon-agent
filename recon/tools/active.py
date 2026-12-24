@@ -43,7 +43,7 @@ def probe_web(ctx, hosts: list[str] | None = None):
         return {"erro": err}
 
     out = run("httpx", ["-silent", "-json", "-title", "-status-code", "-tech-detect",
-                        "-web-server", "-cdn", "-follow-redirects", "-rl", str(ctx.settings.rate_web)],
+                        "-web-server", "-cdn", "-location", "-rl", str(ctx.settings.rate_web)],
               stdin="\n".join(hosts))
     entries = []
     for r in json_lines(out):
@@ -51,7 +51,7 @@ def probe_web(ctx, hosts: list[str] | None = None):
         if not url or not ctx.scope.is_allowed(url):
             continue
         meta = {"status": r.get("status_code"), "title": (r.get("title") or "")[:120],
-                "server": r.get("webserver"), "tech": r.get("tech") or [],
+                "redirect": r.get("location") or "", "server": r.get("webserver"), "tech": r.get("tech") or [],
                 "cdn": r.get("cdn_name") or r.get("cdn") or False, "host": host_of(url)}
         entries.append((url, meta))
     ctx.db.add("web", entries, "httpx")
@@ -139,7 +139,7 @@ def crawl(ctx, urls: list[str], depth: int = 2):
     if err := ctx.gate("crawl", "light", f"katana profundidade {depth} em {len(urls)} URLs"):
         return {"erro": err}
 
-    out = run("katana", ["-silent", "-d", str(depth), "-jc", "-rl", str(ctx.settings.rate_crawl), "-fs", "rdn"],
+    out = run("katana", ["-silent", "-d", str(depth), "-jc", "-rl", str(ctx.settings.rate_crawl), "-fs", "fqdn", "-dr"],
               stdin="\n".join(urls), timeout=1800)
     found = sorted({u for u in out.split() if u.startswith("http") and ctx.scope.is_allowed(u)})
     js = [u for u in found if u.split("?")[0].lower().endswith(".js")]
@@ -171,7 +171,7 @@ def cve_scan(ctx, urls: list[str], min_severity: str = "medium"):
 
     out = run("nuclei", ["-silent", "-j", "-tags", "cve,vulnerabilities",
                          "-etags", "dos,fuzz,intrusive,bruteforce",
-                         "-severity", wanted, "-rl", str(ctx.settings.rate_nuclei), "-c", "5", "-ni"],
+                         "-severity", wanted, "-rl", str(ctx.settings.rate_nuclei), "-c", "5", "-ni", "-dr"],
               stdin="\n".join(urls), timeout=3600)
     findings = []
     for r in json_lines(out):
@@ -239,7 +239,7 @@ def detect_waf(ctx, urls: list[str]):
         return {"erro": err}
     results = {}
     for u in urls:
-        out = run("wafw00f", [u, "-a"], timeout=120)
+        out = run("wafw00f", [u, "-a", "-r"], timeout=120)
         line = next((l for l in out.splitlines() if "is behind" in l or "No WAF" in l), "")
         results[u] = line.strip() or "indeterminado"
     return {"waf": results}
@@ -261,7 +261,7 @@ def nuclei_scan(ctx, urls: list[str], tags: list[str] | None = None):
 
     out = run("nuclei", ["-silent", "-j", "-tags", ",".join(tags),
                          "-etags", "dos,fuzz,intrusive,bruteforce",
-                         "-rl", str(ctx.settings.rate_nuclei), "-c", "5", "-ni"],
+                         "-rl", str(ctx.settings.rate_nuclei), "-c", "5", "-ni", "-dr"],
               stdin="\n".join(urls), timeout=3600)
     findings = []
     for r in json_lines(out):

@@ -157,3 +157,57 @@ def test_scan_secrets_no_cache(ctx, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # sem js_cache
     r = dispatch(ctx, "scan_secrets", {})
     assert "nenhum JS em cache" in r["erro"]
+
+
+def test_audit_hides_token(tmp_path, monkeypatch):
+    import sys
+
+    import recon.runner as runner
+    log = tmp_path / "audit.log"
+    monkeypatch.setattr(runner, "AUDIT_LOG", log)
+    runner.run(sys.executable, ["-c", "pass", "token-falso-123"], secrets=("token-falso-123",))
+    assert "token-falso-123" not in log.read_text()
+    assert "[OCULTO]" in log.read_text()
+
+
+def test_js_redirect_stays_in_scope(ctx, tmp_path, monkeypatch):
+    import urllib.request
+
+    import recon.runner as runner
+    from recon.tools.analysis import ScopedRedirect
+    monkeypatch.setattr(runner, "AUDIT_LOG", tmp_path / "audit.log")
+    h = ScopedRedirect(ctx.scope)
+    req = urllib.request.Request("https://exemplo.com/a.js")
+    assert h.redirect_request(req, None, 302, "", {}, "https://evil.com/a.js") is None
+    assert h.redirect_request(req, None, 302, "", {}, "https://api.exemplo.com/a.js") is not None
+
+
+def test_tools_do_not_leave_scope(ctx, monkeypatch):
+    import recon.tools.active as active
+    calls = {}
+    monkeypatch.setattr(active, "run", lambda tool, args, **kw: calls.update({tool: args}) or "")
+    monkeypatch.setattr(ctx.approver, "ask", lambda *a: True)
+    ctx.scope.allow_active = True
+    url = "https://api.exemplo.com"
+    dispatch(ctx, "probe_web", {"hosts": ["api.exemplo.com"]})
+    dispatch(ctx, "crawl", {"urls": [url]})
+    dispatch(ctx, "detect_waf", {"urls": [url]})
+    assert "-follow-redirects" not in calls["httpx"]
+    assert "fqdn" in calls["katana"] and "-dr" in calls["katana"]
+    assert "-r" in calls["wafw00f"]
+    for name in ("nuclei_scan", "cve_scan"):
+        dispatch(ctx, name, {"urls": [url]})
+        assert "-dr" in calls.pop("nuclei")
+
+
+def test_scan_secrets_never_verifies(ctx, tmp_path, monkeypatch):
+    import recon.runner as runner
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "js_cache").mkdir()
+    (tmp_path / "js_cache" / "a.js").write_text("x")
+    calls = []
+    monkeypatch.setattr(runner, "available", lambda t: True)
+    monkeypatch.setattr(runner, "run", lambda tool, args, **kw: calls.append(args) or "")
+    monkeypatch.setattr(ctx.approver, "ask", lambda *a: True)
+    dispatch(ctx, "scan_secrets", {})
+    assert "--no-verification" in calls[0]

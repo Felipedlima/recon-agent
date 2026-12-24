@@ -32,13 +32,18 @@ def available(tool: str) -> bool:
     return shutil.which(BINARIES.get(tool, tool)) is not None
 
 
-def run(tool: str, args: list[str], stdin: str | None = None, timeout: int = 900) -> str:
+def run(tool: str, args: list[str], stdin: str | None = None, timeout: int = 900,
+        secrets: tuple[str, ...] = ()) -> str:
+    """Executa a ferramenta. Valores em `secrets` sao ocultados no log de auditoria."""
     binary = BINARIES.get(tool, tool)
     if not shutil.which(binary):
         raise RuntimeError(f"binario '{binary}' nao encontrado no PATH")
     cmd = [binary, *args]
     n_in = len(stdin.splitlines()) if stdin else 0
-    audit(f"RUN {' '.join(cmd)}" + (f"  (stdin: {n_in} alvos)" if n_in else ""))
+    shown = " ".join(cmd)
+    for value in filter(None, secrets):
+        shown = shown.replace(value, "[OCULTO]")
+    audit(f"RUN {shown}" + (f"  (stdin: {n_in} alvos)" if n_in else ""))
     try:
         proc = subprocess.run(cmd, input=stdin, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
